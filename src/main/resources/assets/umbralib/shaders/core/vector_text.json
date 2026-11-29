@@ -1,0 +1,21 @@
+{
+  "blend": {
+    "func": "add",
+    "srcrgb": "srcalpha",
+    "dstrgb": "1-srcalpha"
+  },
+  "vertex": "umbralib:vector_text",
+  "fragment": "umbralib:vector_text",
+  "attributes": ["Position", "Color", "UV0", "UV2"],
+  "samplers": [{"name": "Sampler0"}],
+  "uniforms": [
+    {"name": "ModelViewMat", "type": "matrix4x4", "count": 16, "values": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]},
+    {"name": "ProjMat", "type": "matrix4x4", "count": 16, "values": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]},
+    {"name": "ColorModulator", "type": "float", "count": 4, "values": [1, 1, 1, 1]},
+    {"name": "umbralib_BandRange", "type": "float", "count": 2, "values": [0, 1]},
+    {"name": "umbralib_Bands", "type": "float", "count": 1, "values": [1]},
+    {"name": "umbralib_Fixed", "type": "float", "count": 2, "values": [256, 32]},
+    {"name": "umbralib_Sorted", "type": "float", "count": 1, "values": [0]},
+    {"name": "umbralib_BlurStep", "type": "float", "count": 1, "values": [8]}
+  ]
+}

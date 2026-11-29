@@ -5,6 +5,7 @@ import com.ssakuracotero.umbralib.api.client.post.GravitySceneLensRenderer;
 import com.ssakuracotero.umbralib.api.client.ClientShaderCompatibility;
 import com.ssakuracotero.umbralib.api.client.VisualLibrary;
 import com.ssakuracotero.umbralib.api.client.render.VisualMaterials;
+import com.ssakuracotero.umbralib.api.client.text.VectorFonts;
 
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraftforge.api.distmarker.Dist;
@@ -22,6 +23,7 @@ public final class ClientVisualResources {
     @SubscribeEvent
     public static void registerReloadListeners(RegisterClientReloadListenersEvent event) {
         event.registerReloadListener(VisualMaterials.INSTANCE);
+        event.registerReloadListener(VectorFonts.INSTANCE);
         event.registerReloadListener((ResourceManagerReloadListener) manager -> {
             ClientPostEffects.INSTANCE.onResourceReload();
             ClientShaderCompatibility.onResourceReload();
