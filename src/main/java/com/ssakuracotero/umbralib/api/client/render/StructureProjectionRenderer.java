@@ -1,9 +1,12 @@
 package com.ssakuracotero.umbralib.api.client.render;
 
 import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.ssakuracotero.umbralib.api.client.ClientShaderCompatibility;
+import com.ssakuracotero.umbralib.api.client.VisualLibrary;
 import com.ssakuracotero.umbralib.api.client.post.AfterWorldOverlay;
 import com.ssakuracotero.umbralib.internal.client.TintVertexConsumer;
 import net.minecraft.client.Minecraft;
@@ -15,6 +18,7 @@ import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
@@ -43,13 +47,14 @@ public final class StructureProjectionRenderer {
     }
 
     /**
-     * Draws from the render thread during Forge's AFTER_PARTICLES world stage.
+     * Draws during Forge's AFTER_PARTICLES world stage or from a registered PostComposite layer.
      * Positions and the frustum are in world coordinates. The pose must not include a camera translation.
      */
     public static void render(Context context) {
-        boolean renderModels = ClientShaderCompatibility.allowsCustomPrograms();
-        BlockRenderDispatcher blocks = Minecraft.getInstance().getBlockRenderer();
-        renderModelsAndOutlines(context, blocks, renderModels);
+        boolean composited = PostComposite.inScope();
+        boolean renderModels = ClientShaderCompatibility.allowsCustomPrograms()
+                || (composited && !VisualLibrary.settings().forceVanillaRendering());
+        renderModelsAndOutlines(context, Minecraft.getInstance().getBlockRenderer(), renderModels, composited);
     }
 
     /**
@@ -59,11 +64,12 @@ public final class StructureProjectionRenderer {
     public static void renderMiniature(PoseStack poses, List<Cell> cells, Style style) {
         Context context = new Context(poses, Vec3.ZERO, null, cells, style);
         boolean renderModels = AfterWorldOverlay.drawingScene() || ClientShaderCompatibility.allowsCustomPrograms();
-        renderModelsAndOutlines(context, Minecraft.getInstance().getBlockRenderer(), renderModels);
+        renderModelsAndOutlines(context, Minecraft.getInstance().getBlockRenderer(), renderModels, false);
     }
 
-    private static void renderModelsAndOutlines(Context context, BlockRenderDispatcher blocks, boolean renderModels) {
-        RenderType translucent = Sheets.translucentCullBlockSheet();
+    private static void renderModelsAndOutlines(Context context, BlockRenderDispatcher blocks,
+            boolean renderModels, boolean composited) {
+        RenderType translucent = composited ? CompositedTypes.BLOCKS : Sheets.translucentCullBlockSheet();
         if (renderModels) {
             VertexConsumer vertices = new TintVertexConsumer(BUFFERS.getBuffer(translucent), context.style().modelTint());
             try {
@@ -77,7 +83,7 @@ public final class StructureProjectionRenderer {
             }
         }
 
-        RenderType lines = RenderType.lines();
+        RenderType lines = composited ? CompositedTypes.LINES : RenderType.lines();
         VertexConsumer outlines = BUFFERS.getBuffer(lines);
         try {
             for (Cell cell : context.cells()) {
@@ -95,6 +101,37 @@ public final class StructureProjectionRenderer {
             }
         } finally {
             BUFFERS.endBatch(lines);
+        }
+    }
+
+    private static final class CompositedTypes extends RenderType {
+        private static final RenderType BLOCKS = create("umbralib_composited_projection_blocks", DefaultVertexFormat.NEW_ENTITY,
+                VertexFormat.Mode.QUADS, 4096, false, true, CompositeState.builder()
+                        .setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_CULL_SHADER)
+                        .setTextureState(new TextureStateShard(TextureAtlas.LOCATION_BLOCKS, false, true))
+                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                        .setLightmapState(LIGHTMAP)
+                        .setOverlayState(OVERLAY)
+                        .setDepthTestState(LEQUAL_DEPTH_TEST)
+                        .setWriteMaskState(COLOR_WRITE)
+                        .setOutputState(MAIN_TARGET)
+                        .createCompositeState(false));
+
+        private static final RenderType LINES = create("umbralib_composited_projection_lines", DefaultVertexFormat.POSITION_COLOR_NORMAL,
+                VertexFormat.Mode.LINES, 1024, false, false, CompositeState.builder()
+                        .setShaderState(RENDERTYPE_LINES_SHADER)
+                        .setLineState(DEFAULT_LINE)
+                        .setLayeringState(VIEW_OFFSET_Z_LAYERING)
+                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                        .setCullState(NO_CULL)
+                        .setDepthTestState(LEQUAL_DEPTH_TEST)
+                        .setWriteMaskState(COLOR_WRITE)
+                        .setOutputState(MAIN_TARGET)
+                        .createCompositeState(false));
+
+        private CompositedTypes() {
+            super("umbralib_composited_projection", DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS,
+                    256, false, false, () -> {}, () -> {});
         }
     }
 
