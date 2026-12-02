@@ -1,0 +1,16 @@
+{
+  "blend": {
+    "func": "add",
+    "srcrgb": "1",
+    "dstrgb": "1-srcalpha",
+    "srcalpha": "1",
+    "dstalpha": "1-srcalpha"
+  },
+  "vertex": "umbralib:overlay_composite",
+  "fragment": "umbralib:overlay_composite",
+  "attributes": ["Position", "UV0"],
+  "samplers": [{"name": "Sampler0"}],
+  "uniforms": [
+    {"name": "umbralib_Tint", "type": "float", "count": 3, "values": [1.0, 1.0, 1.0]}
+  ]
+}

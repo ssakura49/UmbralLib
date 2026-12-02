@@ -4,6 +4,8 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.ssakuracotero.umbralib.api.client.ClientShaderCompatibility;
+import com.ssakuracotero.umbralib.api.client.post.AfterWorldOverlay;
+import com.ssakuracotero.umbralib.internal.client.TintVertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
@@ -18,7 +20,6 @@ import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.client.model.pipeline.VertexConsumerWrapper;
 
 import java.util.List;
 
@@ -51,10 +52,20 @@ public final class StructureProjectionRenderer {
         renderModelsAndOutlines(context, blocks, renderModels);
     }
 
+    /**
+     * Renders a miniature in caller-local coordinates. Apply the desired placement, size and rotation to the
+     * pose first. Use this from a client render pass with depth; this method owns its draw batches.
+     */
+    public static void renderMiniature(PoseStack poses, List<Cell> cells, Style style) {
+        Context context = new Context(poses, Vec3.ZERO, null, cells, style);
+        boolean renderModels = AfterWorldOverlay.drawingScene() || ClientShaderCompatibility.allowsCustomPrograms();
+        renderModelsAndOutlines(context, Minecraft.getInstance().getBlockRenderer(), renderModels);
+    }
+
     private static void renderModelsAndOutlines(Context context, BlockRenderDispatcher blocks, boolean renderModels) {
         RenderType translucent = Sheets.translucentCullBlockSheet();
         if (renderModels) {
-            TintConsumer vertices = new TintConsumer(BUFFERS.getBuffer(translucent), context.style().modelTint());
+            VertexConsumer vertices = new TintVertexConsumer(BUFFERS.getBuffer(translucent), context.style().modelTint());
             try {
                 for (Cell cell : context.cells()) {
                     if (isModel(cell) && visible(context.frustum(), new AABB(cell.position()))) {
@@ -114,19 +125,4 @@ public final class StructureProjectionRenderer {
         return ((argb >>> shift) & 0xFF) / 255.0f;
     }
 
-    private static final class TintConsumer extends VertexConsumerWrapper {
-        private final int argb;
-
-        private TintConsumer(VertexConsumer delegate, int argb) {
-            super(delegate);
-            this.argb = argb;
-        }
-
-        @Override
-        public VertexConsumer color(int red, int green, int blue, int alpha) {
-            super.color(red * (argb >>> 16 & 0xFF) / 255, green * (argb >>> 8 & 0xFF) / 255,
-                    blue * (argb & 0xFF) / 255, alpha * (argb >>> 24) / 255);
-            return this;
-        }
-    }
 }

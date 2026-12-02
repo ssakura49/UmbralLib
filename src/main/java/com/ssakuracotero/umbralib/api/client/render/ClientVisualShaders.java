@@ -4,6 +4,7 @@ import com.ssakuracotero.umbralib.api.client.ClientShaderCompatibility;
 import com.ssakuracotero.umbralib.api.client.ClientVisualClock;
 import com.ssakuracotero.umbralib.api.client.VisualLibrary;
 import com.ssakuracotero.umbralib.api.material.VisualMaterial;
+import com.ssakuracotero.umbralib.internal.client.PostCompositeDispatcher;
 
 import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -88,9 +89,10 @@ public final class ClientVisualShaders {
         }
     }
 
+    /** Also {@code true} inside a {@link PostCompositeLayer} call, unless vanilla rendering is forced. */
     public static boolean available(ResourceLocation id) {
         return VisualLibrary.settings().energyShaders() && LOADED.containsKey(id)
-                && ClientShaderCompatibility.allowsCustomPrograms();
+                && (ClientShaderCompatibility.allowsCustomPrograms() || PostCompositeDispatcher.customProgramsInScope());
     }
 
     @SubscribeEvent
