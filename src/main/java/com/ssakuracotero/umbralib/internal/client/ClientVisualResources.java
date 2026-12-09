@@ -28,6 +28,8 @@ public final class ClientVisualResources {
             ClientPostEffects.INSTANCE.onResourceReload();
             ClientShaderCompatibility.onResourceReload();
             GravitySceneLensRenderer.onResourceReload();
+            ItemSurfaceDispatcher.reload();
+            SurfaceLayerDispatcher.reset();
         });
     }
 

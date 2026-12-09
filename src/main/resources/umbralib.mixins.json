@@ -6,6 +6,7 @@
   "refmap": "umbralib.refmap.json",
   "mixins": [],
   "client": [
+    "client.SurfaceFrameMixin",
     "client.LivingEntitySwingMixin",
     "client.HumanoidModelSwingMixin",
     "client.ItemInHandLayerSwingMixin",

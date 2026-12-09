@@ -60,6 +60,14 @@ public final class PostCompositeDispatcher {
         return scopeDepth > 0 && !VisualLibrary.settings().forceVanillaRendering();
     }
 
+    /** SurfaceLayers uses this only for GUI or draws that have no world queue to defer to. */
+    static void compositedSurface(Runnable draw) {
+        boolean active = deferred();
+        if (active) scopeDepth++;
+        try { draw.run(); }
+        finally { if (active) scopeDepth--; }
+    }
+
     public static void atFarPlane(Runnable draw) {
         var projection = new Matrix4f(RenderSystem.getProjectionMatrix());
         var sorting = RenderSystem.getVertexSorting();
