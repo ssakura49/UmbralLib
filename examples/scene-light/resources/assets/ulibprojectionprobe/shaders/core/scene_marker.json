@@ -1,0 +1,10 @@
+{
+  "vertex": "ulibprojectionprobe:scene_marker",
+  "fragment": "ulibprojectionprobe:scene_marker",
+  "attributes": ["Position", "UV0"],
+  "samplers": [{"name": "OpaqueDepth"}, {"name": "TerrainDepth"}],
+  "uniforms": [
+    {"name": "Clip", "type": "matrix4x4", "count": 16, "values": [0]},
+    {"name": "Layer", "type": "int", "count": 1, "values": [0]}
+  ]
+}

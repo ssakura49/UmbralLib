@@ -11,7 +11,10 @@ import subprocess
 from zipfile import ZIP_DEFLATED, ZipFile
 
 HERE = Path(__file__).resolve().parent
-MODES = ("vanilla", "off", "bsl", "lifecycle", "lifecycle-bsl", "panel", "panel-bsl", "world", "world-bsl")
+MODES = (
+    "vanilla", "off", "bsl", "lifecycle", "lifecycle-bsl", "panel", "panel-bsl", "world", "world-bsl",
+    "scene", "scene-fabulous", "scene-bsl", "preview", "preview-bsl", "effects", "effects-fallback", "effects-bsl", "effects-fallback-bsl",
+)
 JAVA_ASM = "--add-exports=java.base/jdk.internal.org.objectweb.asm=ALL-UNNAMED"
 
 
@@ -73,44 +76,52 @@ def build_agent(options):
     return agent
 
 
-def build_probe(options, work, libraries):
+def build_probe(options, libraries):
+    work = options.output / "probe-build"
+    work.mkdir()
     classes = work / "classes"
     classes.mkdir()
     deps = [options.forge_mapped, options.umbralib, *options.compile_lib, *libraries]
+    sources = sorted(file for file in HERE.parent.rglob("*.java")
+                     if file.name != "HiddenClientAgent.java")
     subprocess.run([options.java.with_name("javac.exe"), argfile(work / "compile.args", [
         "--release", "17", "-proc:none", "-encoding", "UTF-8",
         "-cp", os.pathsep.join(map(str, deps)), "-d", classes,
-        *sorted(HERE.glob("*Probe.java")),
-        *sorted((HERE.parent / "palette-panel").glob("*.java")),
-        *sorted((HERE.parent / "environment-light").glob("*.java")),
+        *sources,
     ])], check=True)
 
     mapped = work / "probe-mojmap.jar"
     with ZipFile(mapped, "w", ZIP_DEFLATED) as jar:
         for file in classes.rglob("*.class"):
             jar.write(file, file.relative_to(classes).as_posix())
-        resources = HERE.parent / "palette-panel" / "resources"
-        for file in sorted(resources.rglob("*")):
-            if file.is_file():
-                jar.write(file, file.relative_to(resources).as_posix())
+        for resources in sorted(HERE.parent.glob("*/resources")):
+            for file in sorted(resources.rglob("*")):
+                if file.is_file():
+                    name = file.relative_to(resources).as_posix()
+                    if name in jar.namelist():
+                        raise ValueError(f"示例资源重复：{name}")
+                    jar.write(file, name)
         jar.writestr("pack.mcmeta", '{"pack":{"pack_format":15,"description":"UmbralLib rendering probe"}}')
         jar.writestr("META-INF/mods.toml", 'modLoader="javafml"\nloaderVersion="[47,)"\nlicense="MIT"\n'
                      '[[mods]]\nmodId="ulibprojectionprobe"\nversion="1"\ndisplayName="UmbralLib Rendering Probe"\n')
         jar.write(HERE.parent.parent / "LICENSE", "LICENSE")
 
+    probe = work / "probe.jar"
     with (work / "remap.log").open("wb") as log:
         subprocess.run([options.java, "-jar", options.renamer, "--input", mapped,
-                        "--output", work / "mods/probe.jar", "--names", options.mappings,
+                        "--output", probe, "--names", options.mappings,
                         "--lib", options.forge_mapped, "--lib", options.umbralib, "--threads", "2"],
                        stdout=log, stderr=subprocess.STDOUT, check=True)
+    return probe
 
 
-def run(options, mode, manifest, libraries, agent):
+def run(options, mode, manifest, libraries, agent, probe):
     work = options.output / mode
     work.mkdir(parents=True)
     for directory in ("mods", "natives", "config"):
         (work / directory).mkdir()
-    shutil.copy2(options.umbralib, work / "mods")
+    for jar in (options.umbralib, probe):
+        shutil.copy2(jar, work / "mods")
     (work / "config/fml.toml").write_text("earlyWindowControl = false\n")
     if mode in ("off", "bsl") or mode.endswith("-bsl"):
         for mod in options.shader_mod:
@@ -124,8 +135,8 @@ def run(options, mode, manifest, libraries, agent):
     (work / "options.txt").write_text(
         'lang:en_us\nonboardAccessibility:false\ntutorialStep:none\npauseOnLostFocus:false\nfullscreen:false\n'
         'soundCategory_master:0.0\nbobView:false\nrenderClouds:"false"\nrenderDistance:5\nsimulationDistance:5\n'
-        'maxFps:30\nenableVsync:false\nguiScale:2\n')
-    build_probe(options, work, libraries)
+        'maxFps:30\nenableVsync:false\nguiScale:2\n'
+        + ("graphicsMode:2\n" if mode == "scene-fabulous" else ""))
     values = dict(auth_player_name="UlibProbe", auth_uuid="ed9f3255008b34029c0680b6aa842689",
                   auth_access_token="0", version_name=manifest["id"], game_directory=str(work),
                   assets_root=str(options.minecraft / "assets"), assets_index_name=manifest["assets"],
@@ -176,8 +187,9 @@ def main():
     candidate = options.output / options.umbralib.name
     shutil.copy2(options.umbralib, candidate)
     options.umbralib = candidate
+    probe = build_probe(options, libraries)
     for mode in options.modes:
-        run(options, mode, manifest, libraries, agent)
+        run(options, mode, manifest, libraries, agent, probe)
 
 
 if __name__ == "__main__":

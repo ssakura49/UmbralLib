@@ -1,0 +1,14 @@
+{
+  "vertex": "ulibprojectionprobe:local_preview",
+  "fragment": "ulibprojectionprobe:local_preview",
+  "attributes": ["Position", "UV0"],
+  "samplers": [{"name": "SceneColor"}, {"name": "SceneDepth"}],
+  "uniforms": [
+    {"name": "EffectEnabled", "type": "int", "count": 1, "values": [0]},
+    {"name": "LensDepth", "type": "float", "count": 1, "values": [0.6]},
+    {"name": "PaletteMix", "type": "float", "count": 1, "values": [0]},
+    {"name": "NearFlashReduction", "type": "float", "count": 1, "values": [0]},
+    {"name": "DraftPrimary", "type": "float", "count": 3, "values": [1, 1, 1]},
+    {"name": "DraftAccent", "type": "float", "count": 3, "values": [1, 1, 1]}
+  ]
+}

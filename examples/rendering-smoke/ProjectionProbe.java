@@ -7,6 +7,8 @@ import com.ssakuracotero.umbralib.api.client.render.PostComposite;
 import com.ssakuracotero.umbralib.api.client.render.PostCompositeLayer;
 import com.ssakuracotero.umbralib.api.client.render.StructureProjectionRenderer;
 import example.umbralib.panel.FragmentPaletteMaterial;
+import example.umbralib.preview.LocalPreviewProbe;
+import example.umbralib.scenelight.SceneLightProbe;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -45,6 +47,10 @@ public final class ProjectionProbe {
     static final boolean LIFECYCLE = MODE.startsWith("lifecycle");
     static final boolean PANEL = MODE.startsWith("panel");
     static final boolean WORLD = MODE.startsWith("world");
+    private static final boolean SCENE = MODE.startsWith("scene");
+    private static final boolean PREVIEW = MODE.startsWith("preview");
+    private static final boolean EFFECTS = MODE.startsWith("effects");
+    private static final boolean PROJECTION = !(WORLD || SCENE || PREVIEW || EFFECTS || PANEL || LIFECYCLE);
     private static volatile boolean sceneReady;
     private static int frameNumber;
     private static int lastDrawFrame = -1;
@@ -65,7 +71,10 @@ public final class ProjectionProbe {
                 event.enqueueWork(WorldProbe::register);
                 return;
             }
-            if (PANEL || LIFECYCLE) return;
+            if (SCENE) event.enqueueWork(() -> SceneLightProbe.install(MODE));
+            if (PREVIEW) event.enqueueWork(() -> LocalPreviewProbe.install(MODE));
+            if (EFFECTS) event.enqueueWork(() -> ProceduralEffectsExample.install(MODE));
+            if (!PROJECTION) return;
             event.enqueueWork(() -> PostComposite.register(new ResourceLocation("ulibprojectionprobe", "world"),
                     new PostCompositeLayer() {
                         @Override
@@ -83,6 +92,9 @@ public final class ProjectionProbe {
         @SubscribeEvent
         public static void registerShaders(RegisterShadersEvent event) throws IOException {
             if (PANEL) FragmentPaletteMaterial.register(event);
+            if (SCENE) SceneLightProbe.registerShaders(event);
+            if (PREVIEW) LocalPreviewProbe.registerShaders(event);
+            if (EFFECTS) ProceduralEffectsExample.registerShaders(event);
         }
     }
 
@@ -124,13 +136,20 @@ public final class ProjectionProbe {
                         "fill -1 200 6 1 203 6 minecraft:stone")) {
                     server.getCommands().performPrefixedCommand(source, command);
                 }
-                if (WORLD) {
+                if (WORLD || SCENE || EFFECTS) {
                     for (String command : List.of("time set midnight", "tp @a 0.5 199.88 0.5 0 6",
                             "fill -9 199 1 10 199 16 minecraft:smooth_stone",
                             "fill -1 200 6 1 203 6 minecraft:air",
                             "fill -2 200 9 2 203 9 minecraft:stone",
                             "fill 3 200 9 8 200 15 minecraft:water",
                             "setblock 7 203 8 minecraft:stone")) {
+                        server.getCommands().performPrefixedCommand(source, command);
+                    }
+                }
+                if (PREVIEW) {
+                    for (String command : List.of("fill -10 200 12 -4 204 12 minecraft:cyan_concrete",
+                            "fill -3 200 12 3 204 12 minecraft:orange_concrete",
+                            "fill 4 200 12 10 204 12 minecraft:blue_concrete")) {
                         server.getCommands().performPrefixedCommand(source, command);
                     }
                 }
@@ -150,7 +169,7 @@ public final class ProjectionProbe {
 
         @SubscribeEvent(priority = EventPriority.LOWEST)
         public static void capture(RenderGuiEvent.Pre event) {
-            if (LIFECYCLE || PANEL || WORLD || !sceneReady) return;
+            if (!PROJECTION || !sceneReady) return;
             Minecraft client = Minecraft.getInstance();
             if (client.level == null) return;
             boolean wall = client.level.getBlockState(new BlockPos(0, 201, 6)).is(Blocks.STONE);
@@ -188,10 +207,10 @@ public final class ProjectionProbe {
         lastDrawFrame = frameNumber;
     }
     private static boolean drawProjection() {
-        return !WORLD && sceneReady && frameNumber >= 70;
+        return PROJECTION && sceneReady && frameNumber >= 70;
     }
 
-    static boolean sceneReady() {
+    public static boolean sceneReady() {
         return sceneReady;
     }
 }

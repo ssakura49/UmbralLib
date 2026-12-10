@@ -4,7 +4,7 @@ import argparse
 import hashlib
 import re
 
-from PIL import Image
+from PIL import Image, ImageStat
 
 from run import MODES
 
@@ -110,6 +110,94 @@ def world(run):
     print(run.name, "墙面/墙背像素", (north, south), "水面上方/墙后/干地像素", counts)
 
 
+def scene(run):
+    log = log_text(run)
+    pattern = (r"ULIB_DONE scene mode=(\S+) deferred=(\w+) opaque=(\d+) terrain=(\d+) "
+               r"behind=(\d+) front=(\d+) lights=(\d+) blockLight=(\d+) combined=(\d+)")
+    match = re.search(pattern, log)
+    assert match and match[1] == run.name, run
+    bsl = run.name.endswith("-bsl")
+    fabulous = run.name.endswith("-fabulous")
+    assert match[2] == str(bsl).lower(), match[0]
+    opaque, terrain, behind, front, lights, block_light, combined = map(int, match.groups()[2:])
+    assert (opaque, terrain, behind, front, lights, block_light, combined) == (
+        120, 0 if bsl else 20, 20 if fabulous else 0, 20, 100, 0, 20), match[0]
+
+    baseline = screenshot(run, "baseline")
+    shots = {name: screenshot(run, name) for name in
+             ("point-front", "point-back", "line", "line-behind", "combined", "translucent")}
+    wall = (415, 180, 545, 250)
+    wall_changes = {name: changed(shot, baseline, wall, step=24) for name, shot in shots.items()}
+    assert all(wall_changes[name] >= 1000 for name in ("point-front", "line", "combined")), wall_changes
+    assert all(wall_changes[name] < 30 for name in ("point-back", "line-behind", "translucent")), wall_changes
+    left, right = (150, 235, 385, 410), (575, 235, 810, 410)
+    line_counts = [changed(shots["line"], baseline, region, step=24) for region in (left, right)]
+    translucent_counts = [changed(shots["translucent"], baseline, region, step=24) for region in (left, right)]
+    assert min(line_counts) >= 1000 and min(translucent_counts) >= 500, (run, line_counts, translucent_counts)
+    print(run.name, match[0], "墙面像素", wall_changes, "两侧线光／透明斜面", line_counts, translucent_counts)
+    if not bsl:
+        zones = ((282, 235, 350, 248), (282, 261, 350, 279), (620, 261, 685, 279))
+        above, submerged, dry = [ImageStat.Stat(shots["translucent"].crop(zone)).mean[0] for zone in zones]
+        assert above - submerged > 100 and dry > 170, (run, above, submerged, dry)
+        print("  水上／水下／干地红通道均值", [round(value, 1) for value in (above, submerged, dry)])
+
+
+
+def preview(run):
+    log = log_text(run)
+    match = re.search(r"ULIB_DONE preview worldDraws=(\d+) worldDifferences=(\d+) mode=(\w+)", log)
+    assert match, run
+    has_world = not run.name.endswith("-bsl")
+    assert match[3] == ("ABSENT" if has_world else "ACTIVE"), match[0]
+    assert (int(match[1]) == 76 and int(match[2]) > 25) if has_world else (match[1], match[2]) == ("0", "0")
+    shots = {name: screenshot(run, f"preview-{name}") for name in
+             ("baseline", "original", "mid", "draft", "black", "near", "protected", "closed", "reopened")}
+    # 取样位置与探针一致，PNG 坐标自上向下。
+    x, y = 24 + int(228 * .67), 539 - (24 + int(154 * .56))
+    levels = {name: sum(image.getpixel((x, y))) for name, image in shots.items()}
+    assert levels["black"] < levels["baseline"] - 25, levels
+    assert levels["protected"] < levels["near"] - 14, levels
+    assert levels["original"] == levels["reopened"], levels
+    print(run.name, match[0], "近端保护／无遮罩", levels["protected"], levels["near"])
+
+
+def effects(run):
+    log = log_text(run)
+    is_mesh = "fallback" in run.name
+    is_bsl = run.name.endswith("-bsl")
+    expected = f"ULIB_DONE effects analytical={0 if is_mesh else 48} fallback={48 if is_mesh else 0} composite={48 if is_bsl else 0}"
+    assert expected in log, run
+    baseline = screenshot(run, "baseline")
+    main = screenshot(run, "effects")
+    edge = screenshot(run, "effects-edge")
+    central_wall = (452, 215, 508, 275)
+    wall_changes = changed(main, baseline, central_wall, step=24)
+    assert wall_changes < 30, (run, wall_changes)
+    # 取石墙两侧的效果区，避开中心准星和附近水面。
+    outside = [(140, 90, 395, 350), (560, 110, 830, 405)]
+    added = [changed(main, baseline, bounds, step=28) for bounds in outside]
+    motion = [changed(main, edge, bounds, step=28) for bounds in outside]
+    assert min(added) >= 120 and min(motion) >= 100, (run, added, motion)
+    print(run.name, expected, "墙内", wall_changes, "实景／掠视变化", added, motion)
+
+
+def verify_inputs(root, mode):
+    """检查各组所用场景输入与本轮统一构建的探针和库。"""
+    run = root / mode
+    recorded = {}
+    for row in (run / "inputs.sha256").read_text(encoding="utf-8").splitlines():
+        digest, name = row.split("  ", 1)
+        assert name not in recorded, (mode, name)
+        recorded[name] = digest
+    inputs = [root / "hidden-client.jar", *sorted((run / "mods").glob("*.jar")),
+              *sorted((run / "shaderpacks").glob("*.zip"))]
+    assert set(recorded) == {file.name for file in inputs}, mode
+    for file in inputs:
+        assert hashlib.sha256(file.read_bytes()).hexdigest() == recorded[file.name], (mode, file.name)
+    for original in [root / "probe-build" / "probe.jar", *root.glob("umbralib-*.jar")]:
+        assert hashlib.sha256(original.read_bytes()).hexdigest() == recorded[original.name], (mode, original.name)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="Directory passed to run.py --output")
@@ -119,9 +207,7 @@ if __name__ == "__main__":
     candidate, = root.glob("umbralib-*.jar")
     digest = hashlib.sha256(candidate.read_bytes()).hexdigest()
     for mode in found:
-        hashes = (root / mode / "inputs.sha256").read_text().splitlines()
-        assert f"{digest}  {candidate.name}" in hashes, mode
-        assert hashlib.sha256((root / mode / "mods" / candidate.name).read_bytes()).hexdigest() == digest, mode
+        verify_inputs(root, mode)
     print(f"UmbralLib SHA-256 {digest}")
     for mode, state in [("vanilla", "ABSENT"), ("off", "INACTIVE"), ("bsl", "ACTIVE")]:
         if mode in found:
@@ -130,7 +216,7 @@ if __name__ == "__main__":
         if mode in found:
             print(mode)
             overlay(root / mode)
-    for prefix, verify in [("panel", panel), ("world", world)]:
+    for prefix, verify in [("panel", panel), ("world", world), ("scene", scene), ("preview", preview), ("effects", effects)]:
         for mode in found:
             if mode.startswith(prefix):
                 verify(root / mode)
