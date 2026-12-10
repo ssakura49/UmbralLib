@@ -1,10 +1,10 @@
-# Rendering integration on Forge 1.20.1
+# Forge 1.20.1 渲染接入指南
 
-UmbralLib has two entry points for late rendering. Use `PostComposite` for geometry located in the world. Use `AfterWorldOverlay.Layer` for an independent scene rendered over the world image, such as an entity preview. Each draws against a different depth buffer.
+UmbralLib 提供两个晚阶段绘制入口。世界中的几何体用 `PostComposite`，叠在世界画面上的独立场景用 `AfterWorldOverlay.Layer`。两者使用各自的深度缓冲。
 
-## World geometry with and without shader packs
+## 普通画质与光影下的世界几何
 
-Register a `PostCompositeLayer` once from client setup. Keep the ordinary Forge render event for the same effect and skip that path whenever `PostComposite.deferred()` is true.
+客户端初始化时注册一次 `PostCompositeLayer`。普通阶段仍保留同一效果的绘制入口，`PostComposite.deferred()` 为真时跳过，避免一帧画两次。
 
 ```java
 event.enqueueWork(() -> PostComposite.register(new ResourceLocation(MOD_ID, "projection"),
@@ -16,37 +16,36 @@ event.enqueueWork(() -> PostComposite.register(new ResourceLocation(MOD_ID, "pro
         }));
 ```
 
-In the ordinary world hook, call the same helper with the event pose, camera position and frustum at the chosen stage. The example uses `AFTER_PARTICLES`; the registered callback uses `AFTER_LEVEL` with an active shader pack. The [complete projection example](../examples/rendering-smoke/ProjectionProbe.java) uses `StructureProjectionRenderer` for both paths.
+普通阶段将事件提供的姿态、相机位置与视锥传给同一个绘制函数。示例选用 `AFTER_PARTICLES`，开启光影时改由库在 `AFTER_LEVEL` 调用注册层。[完整投影示例](../examples/rendering-smoke/ProjectionProbe.java)的两条路径都使用 `StructureProjectionRenderer`。
 
-- Use camera-relative vertices with `Frame.poseStack()`. If the renderer already accepts a camera origin, pass the world coordinates and camera origin separately. The late pose holds camera rotation; view bobbing is already part of the projection. Additional roll from `ComputeCameraAngles` is outside this pose.
-- Use the active scene depth for testing and leave it available for subsequent layers. The example verifies this with an opaque stone wall under Oculus 1.8.0 and BSL 10.1. Effects that sample depth or reconstruct world position should keep the source depth and its camera matrices together for the same frame. Validate transparent surfaces and other shader packs with separate scenes.
-- Treat shader availability and scheduling separately. The active pack selects the late callback. `forceVanillaRendering` can still select the fallback material there. With the shader state unknown, the usual stage remains responsible for the draw. Flush each batch inside the selected callback and scope any GL state the effect changes.
+- `Frame.poseStack()` 包含相机旋转。提交相机相对顶点，或把世界坐标与相机原点分别交给能处理两者的渲染器。走路晃动已在投影矩阵中，`ComputeCameraAngles` 附加的滚转角需另行处理。
+- 场景深度只用于测试，保留给后续图层。示例验证了 Oculus 1.8.0 与 BSL 10.1 下不透明石墙的遮挡。需要采样深度或反算世界位置的效果，应成对保存同帧的深度与相机矩阵。透明表面和其他光影包需单独验证。
+- 绘制阶段和着色器可用性分别判断。光影激活时仍走晚阶段，`forceVanillaRendering` 可使该阶段使用回退材质。光影状态未知时由常规阶段负责绘制。在选中的阶段内提交并刷新批次，结束时恢复效果动过的渲染状态。
 
-## Independent preview or overlay
+## 独立预览与叠加层
 
-Own one `AfterWorldOverlay.Layer` for the lifetime of the screen or overlay. On the render thread, call it after world rendering, such as from `RenderGuiEvent.Pre`. Check `available()` at the call site and draw your fallback if it returns false. Supply projection, model-view and tint in the context. Use the provided buffer source for draws submitted during the callback.
+由页面或叠加层持有一个 `AfterWorldOverlay.Layer`。在世界绘制结束后，从渲染线程调用，例如 `RenderGuiEvent.Pre`。先检查 `available()`，为假时走调用方的回退绘制。通过上下文传入投影、模型视图与颜色，在回调内使用给出的缓冲源提交几何。
 
-The layer owns a color target and its own depth attachment. The resulting color is composited over the caller's image. Reuse the layer across frames and let it resize with the main target. Call `close()` when its owner closes. The [overlay example](../examples/rendering-smoke/QuietOverlayProbe.java) draws a near red quad first, then a larger far blue quad; the overlap stays red if private depth works. The example inspects internal target handles solely to verify deletion.
+叠加层自带颜色和深度附件，最后把颜色合成到调用方画面。各帧复用同一层，尺寸跟随主目标，持有者关闭时调用 `close()`。[叠加层示例](../examples/rendering-smoke/QuietOverlayProbe.java)先提交近红面，再提交更大的远蓝面。中心仍是红色，说明私有深度生效。示例读取内部句柄是为了验证关闭后资源确实释放。
 
-For a bounded preview with a shader that samples scene depth or color, one design is to render the preview scene into a rectangle-sized target and composite effects into a separate output target. Sample the first target while writing to the second, then copy the output rectangle into the GUI with the active clip. Preserve the caller's read and draw framebuffer bindings, viewport, scissor and any render states the preview changes. When testing texture state, inspect the Minecraft shader slots and the actual GL bindings as separate values.
+局部预览如果需要采样场景深度或颜色，可以先把场景画入与预览矩形匹配的目标，再把特效合成到独立输出。读取第一个目标，写入第二个，最后按 GUI 裁剪范围复制输出。需要恢复调用方的读写 FBO、视口、裁剪及预览实际改动的状态。对账纹理时，分别检查 Minecraft 的着色器纹理槽与实际 OpenGL 绑定。
 
-## Rendering smoke checks
+## 渲染验证
 
-The [fixture](../examples/rendering-smoke/README.md) runs without a visible window or audio on Windows. It uses a fresh local world, the reobfuscated UmbralLib jar and a separate probe jar. It records the exact input hashes and takes screenshots from the game render target.
+[测试夹具](../examples/rendering-smoke/README.md)在 Windows 上启动隐藏、禁音的 Forge 客户端。每组使用独立测试世界、重混淆后的 UmbralLib 和独立探针 JAR，保存输入哈希与游戏渲染目标截图。
 
-| Display setup | Projection | Overlay lifecycle |
+| 环境 | 世界投影 | 独立层生命周期 |
 | --- | --- | --- |
-| Forge 47.4.23 | Ordinary stage, wall blocks only the center projection | Near red overlaps far blue; resize, reload and close |
-| Oculus 1.8.0 and Embeddium 0.3.31 with shaders off | Ordinary stage, same wall result | |
-| Same mods, BSL 10.1 active | Late stage, same wall result | Same private-depth and lifecycle checks |
+| Forge 47.4.23 | 走常规阶段，墙只遮住中间的投影 | 近红面盖住远蓝面，验证缩窗、重载与回收 |
+| Oculus 1.8.0、Embeddium 0.3.31，关闭光影 | 走常规阶段，遮挡相同 | |
+| 相同模组，开启 BSL 10.1 | 走晚阶段，遮挡相同 | 同样验证私有深度与生命周期 |
 
-Projection verification compares baseline, wall and wall removed at a fixed camera position. Overlay verification checks 960 × 540, resize to 800 × 450, resource reload, and the deletion of the framebuffer and both textures on close. The projection checks shader availability inside the late callback; the visible blocks use the structure renderer's passes.
+投影组在固定机位比对基准、有墙与撤墙。独立层先以 960 × 540 绘制，缩到 800 × 450 后重载资源，关闭时检查 FBO 和两张纹理。投影组同时检查晚阶段内自定义着色器的可用状态，截图中的几何由结构投影渲染器提交。
 
+### Forge 47.4.23 实测
 
-### Verified on Forge 47.4.23
+Java 17 的五组测试使用同一个重混淆 JAR。三组投影在有墙时中心区域都是 0 个品红像素，撤墙后都是 1,296 个。两组独立层分别通过 48 次绘制前后状态对账，以及缩窗、重载和资源释放检查。
 
-A Java 17 run used the same reobfuscated UmbralLib jar for all five modes. With and without a shader pack, the center region had 0 magenta pixels with the wall up and 1,296 after it was removed. Both overlay runs passed resize, resource reload, target deletion and 48 before/after caller-state comparisons each.
-
-| BSL 10.1 with the wall | BSL 10.1 after removing the wall | Private overlay after resize and reload |
+| BSL 有墙 | BSL 撤墙 | 私有叠加层缩窗及重载后 |
 | --- | --- | --- |
-| ![Center projection occluded by a stone wall](images/rendering-smoke/bsl-wall.png) | ![All three magenta projections visible](images/rendering-smoke/bsl-open.png) | ![The smaller near red quad covers the far blue quad](images/rendering-smoke/bsl-overlay-reloaded.png) |
+| ![石墙遮住中央的品红投影](images/rendering-smoke/bsl-wall.png) | ![三块品红投影均可见](images/rendering-smoke/bsl-open.png) | ![近处的小红面遮住远处的大蓝面](images/rendering-smoke/bsl-overlay-reloaded.png) |

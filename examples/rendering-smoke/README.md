@@ -1,10 +1,10 @@
-# Rendering smoke fixture
+# 渲染测试夹具
 
-The fixture builds a separate client probe and launches five isolated Forge instances on Windows. No files are written to the input installation. It needs Java 17, Python 3, a complete Forge 1.20.1 client installation with a flattened launcher version manifest (including inherited libraries and arguments), and a working OpenGL client. Install Pillow for the verification step.
+夹具编译独立客户端探针，在 Windows 上分别启动五组 Forge 客户端。需要 Java 17、Python 3、可用的 OpenGL 环境、Forge 1.20.1 安装与合并过继承依赖和参数的启动清单。像素对账依赖 Pillow。各组使用独立输出目录。
 
-Build UmbralLib at the repository root with `gradlew.bat build`. Use `build/libs/umbralib-0.4.1.jar` and the build's mapping file `build/createMcpToSrg/output.tsrg`. Use the ForgeGradle mapped Forge jar and ForgeAutoRenamingTool (renamer) 2.0.4 from the ForgeGradle cache. If the compiler requires split Forge libraries such as the mergetool API or FML libraries, pass their local jars with repeated `--compile-lib` arguments.
+在仓库根目录运行 `gradlew.bat build`。使用 `build/libs/umbralib-0.4.1.jar` 与 `build/createMcpToSrg/output.tsrg`。映射后的 Forge JAR 和 ForgeAutoRenamingTool 2.0.4 可从 ForgeGradle 缓存取得。编译缺少拆分出的 Forge 库时，通过 `--compile-lib` 逐个传入 mergetool API 或 FML 等 JAR。
 
-Run from the repository root in PowerShell, substituting the paths for your installation.
+在仓库根目录用 PowerShell 执行，下列变量填写本机路径。
 
 ```powershell
 python examples/rendering-smoke/run.py `
@@ -17,8 +17,8 @@ python examples/rendering-smoke/run.py `
 python examples/rendering-smoke/verify.py $freshOutputDirectory
 ```
 
-The output directory must be new. All modes use the same captured UmbralLib jar. The launcher compiles its test-only window agent, uses a fixed offline test profile, sets master volume to zero and selects the OpenAL null driver. Forge, the renderer and shader packs are supplied by the caller. Logs, screenshots and input hashes stay in the output directory.
+输出目录必须是新目录。启动器固定一份被测 JAR，编译本地隐藏窗口代理，使用固定离线测试档案、零主音量和 OpenAL 空输出。日志、截图与输入哈希保存在输出目录。
 
-The projection test measures separately the left, center and right image regions. A magenta projection must appear only in the left and right with the wall up, then in all three once it is removed. The overlay test checks the red and blue samples, sizes and deletion events. Run `python examples/rendering-smoke/run.py --help` for the arguments. The verifier uses Python assertions; run it without `-O`.
+对账脚本按左、中、右分区检查品红色投影。有墙时只显示两侧，撤墙后三处都可见。独立层另核对红蓝采样、缓冲尺寸、绘制前后状态与关闭记录。用 `run.py --help` 查看参数。执行对账时保留 Python 断言。
 
-Summy contributed the examples and fixture under the repository's MIT license.
+Summy 按本仓库的 MIT 许可贡献示例与测试夹具。
