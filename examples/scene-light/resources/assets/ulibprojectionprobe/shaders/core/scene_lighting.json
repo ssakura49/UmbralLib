@@ -1,0 +1,16 @@
+{
+  "vertex": "ulibprojectionprobe:scene_lighting",
+  "fragment": "ulibprojectionprobe:scene_lighting",
+  "attributes": ["Position"],
+  "samplers": [{"name": "ColorCopy"}, {"name": "ReceiverDepth"}, {"name": "Occluders"}],
+  "uniforms": [
+    {"name": "InverseClip", "type": "matrix4x4", "count": 16, "values": [0]},
+    {"name": "GridCorner", "type": "float", "count": 3, "values": [0]},
+    {"name": "StartRadius0", "type": "float", "count": 4, "values": [0]},
+    {"name": "StartRadius1", "type": "float", "count": 4, "values": [0]},
+    {"name": "End0", "type": "float", "count": 3, "values": [0]},
+    {"name": "End1", "type": "float", "count": 3, "values": [0]},
+    {"name": "Tint0", "type": "float", "count": 3, "values": [0]},
+    {"name": "Tint1", "type": "float", "count": 3, "values": [0]}
+  ]
+}
