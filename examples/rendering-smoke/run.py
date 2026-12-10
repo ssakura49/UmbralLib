@@ -1,4 +1,4 @@
-"""Build and run the two rendering probes in fresh Windows Forge game directories."""
+"""在全新的 Windows Forge 实例内编译并运行渲染探针。"""
 
 import argparse
 import hashlib
@@ -11,7 +11,7 @@ import subprocess
 from zipfile import ZIP_DEFLATED, ZipFile
 
 HERE = Path(__file__).resolve().parent
-MODES = ("vanilla", "off", "bsl", "lifecycle", "lifecycle-bsl")
+MODES = ("vanilla", "off", "bsl", "lifecycle", "lifecycle-bsl", "panel", "panel-bsl", "world", "world-bsl")
 JAVA_ASM = "--add-exports=java.base/jdk.internal.org.objectweb.asm=ALL-UNNAMED"
 
 
@@ -80,13 +80,19 @@ def build_probe(options, work, libraries):
     subprocess.run([options.java.with_name("javac.exe"), argfile(work / "compile.args", [
         "--release", "17", "-proc:none", "-encoding", "UTF-8",
         "-cp", os.pathsep.join(map(str, deps)), "-d", classes,
-        HERE / "ProjectionProbe.java", HERE / "QuietOverlayProbe.java",
+        *sorted(HERE.glob("*Probe.java")),
+        *sorted((HERE.parent / "palette-panel").glob("*.java")),
+        *sorted((HERE.parent / "environment-light").glob("*.java")),
     ])], check=True)
 
     mapped = work / "probe-mojmap.jar"
     with ZipFile(mapped, "w", ZIP_DEFLATED) as jar:
         for file in classes.rglob("*.class"):
             jar.write(file, file.relative_to(classes).as_posix())
+        resources = HERE.parent / "palette-panel" / "resources"
+        for file in sorted(resources.rglob("*")):
+            if file.is_file():
+                jar.write(file, file.relative_to(resources).as_posix())
         jar.writestr("pack.mcmeta", '{"pack":{"pack_format":15,"description":"UmbralLib rendering probe"}}')
         jar.writestr("META-INF/mods.toml", 'modLoader="javafml"\nloaderVersion="[47,)"\nlicense="MIT"\n'
                      '[[mods]]\nmodId="ulibprojectionprobe"\nversion="1"\ndisplayName="UmbralLib Rendering Probe"\n')
@@ -106,7 +112,7 @@ def run(options, mode, manifest, libraries, agent):
         (work / directory).mkdir()
     shutil.copy2(options.umbralib, work / "mods")
     (work / "config/fml.toml").write_text("earlyWindowControl = false\n")
-    if mode in ("off", "bsl", "lifecycle-bsl"):
+    if mode in ("off", "bsl") or mode.endswith("-bsl"):
         for mod in options.shader_mod:
             shutil.copy2(mod, work / "mods")
         (work / "shaderpacks").mkdir()
@@ -155,14 +161,14 @@ def main():
     parser.add_argument("modes", nargs="+", choices=MODES)
     options = parser.parse_args()
     if os.name != "nt":
-        parser.error("The launcher targets Windows and a flattened Forge version manifest.")
+        parser.error("需要 Windows 和已经合并继承项的 Forge 启动清单。")
     if options.output.exists():
-        parser.error("--output must name a fresh directory.")
+        parser.error("--output 必须指向尚未创建的目录。")
     if len(set(options.modes)) != len(options.modes):
-        parser.error("Specify each mode only once.")
-    if any(mode in ("off", "bsl", "lifecycle-bsl") for mode in options.modes):
+        parser.error("各测试组只能指定一次。")
+    if any(mode in ("off", "bsl") or mode.endswith("-bsl") for mode in options.modes):
         if not options.shader_mod or not options.shader_pack:
-            parser.error("Oculus modes require --shader-mod and --shader-pack.")
+            parser.error("Oculus 测试组需要 --shader-mod 和 --shader-pack。")
     manifest = json.loads(options.manifest.read_text(encoding="utf-8-sig"))
     libraries = list(dict.fromkeys([*manifest_libraries(options.minecraft, manifest), options.version_jar]))
     agent = build_agent(options)

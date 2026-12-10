@@ -1,5 +1,7 @@
 # Forge 1.20.1 渲染接入指南
 
+[渲染示例索引](README.md)
+
 UmbralLib 提供两个晚阶段绘制入口。世界中的几何体用 `PostComposite`，叠在世界画面上的独立场景用 `AfterWorldOverlay.Layer`。两者使用各自的深度缓冲。
 
 ## 普通画质与光影下的世界几何

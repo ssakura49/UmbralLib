@@ -1,10 +1,12 @@
-"""Check the logs and pixels from the five rendering smoke runs."""
+"""核对各组渲染夹具的日志、输入哈希与像素。"""
 from pathlib import Path
 import argparse
 import hashlib
 import re
 
 from PIL import Image
+
+from run import MODES
 
 
 def log_text(run):
@@ -56,18 +58,79 @@ def overlay(run):
     print('framebuffer/color/depth deleted')
 
 
+def screenshot(run, name):
+    with Image.open(run / "screenshots" / f"{name}.png") as source:
+        assert source.size == (960, 540), (run, name, source.size)
+        return source.convert("RGB")
+
+
+def panel(run):
+    assert "ULIB_DONE panel" in log_text(run)
+    baseline = screenshot(run, "baseline")
+    for name in ("panel", "panel-fragment"):
+        panel_pixels(run, name, baseline)
+
+
+def panel_pixels(run, name, baseline):
+    image = screenshot(run, name)
+    row = [image.getpixel((x, 220)) for x in range(60, 276)]
+    assert row[0][0] > row[-1][0] + 40 and row[-1][1] > row[0][1] + 100
+    max_step = max(max(abs(a - b) for a, b in zip(left, right)) for left, right in zip(row, row[1:]))
+    assert max_step <= 3, max_step
+    assert max(image.getpixel((600, 220))) <= 10 and min(baseline.getpixel((600, 220))) > 100
+    counts = []
+    for left, right in [(400, 436), (820, 832)]:
+        counts.append(changed(image, baseline, (left, 220, right, 221), step=50))
+    assert counts[0] >= 25 and counts[1] >= 1, counts
+    print(run.name, name, "邻像素最大通道差", max_step, "侧视可见列", counts)
+
+
+def changed(image, baseline, bounds, step=12):
+    def pixels(crop):
+        return crop.get_flattened_data() if hasattr(crop, "get_flattened_data") else crop.getdata()
+
+    return sum(max(abs(a - b) for a, b in zip(pixel, original)) >= step
+               for pixel, original in zip(pixels(image.crop(bounds)), pixels(baseline.crop(bounds))))
+
+
+def world(run):
+    log = log_text(run)
+    assert "ULIB_WORLD directions=6 front=true back=false blockLight=0" in log
+    assert f"ULIB_DONE world deferred={str(run.name.endswith('-bsl')).lower()}" in log
+    baseline = screenshot(run, "baseline")
+    # 只取实体墙的内部，避开下方随时间变化的水面和地面。
+    wall = (415, 180, 545, 250)
+    north = changed(screenshot(run, "light-front"), baseline, wall)
+    south = changed(screenshot(run, "light-back"), baseline, wall)
+    assert north >= 1000 and south == 0, (north, south)
+    image = screenshot(run, "world-panel")
+    counts = [changed(image, baseline, (left, 215, right, 325), step=28)
+              for left, right in [(245, 385), (420, 540), (575, 715)]]
+    assert counts[0] >= 150 and counts[1] < 30 and counts[2] >= 150, counts
+    print(run.name, "墙面/墙背像素", (north, south), "水面上方/墙后/干地像素", counts)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path, help="Directory passed to run.py --output")
-    root = parser.parse_args().output
+    parser.add_argument("--modes", choices=MODES, nargs="+", default=MODES)
+    args = parser.parse_args()
+    root, found = args.output, args.modes
     candidate, = root.glob("umbralib-*.jar")
     digest = hashlib.sha256(candidate.read_bytes()).hexdigest()
-    for mode in ("vanilla", "off", "bsl", "lifecycle", "lifecycle-bsl"):
+    for mode in found:
         hashes = (root / mode / "inputs.sha256").read_text().splitlines()
         assert f"{digest}  {candidate.name}" in hashes, mode
+        assert hashlib.sha256((root / mode / "mods" / candidate.name).read_bytes()).hexdigest() == digest, mode
     print(f"UmbralLib SHA-256 {digest}")
     for mode, state in [("vanilla", "ABSENT"), ("off", "INACTIVE"), ("bsl", "ACTIVE")]:
-        projection(root / mode, state)
+        if mode in found:
+            projection(root / mode, state)
     for mode in ("lifecycle", "lifecycle-bsl"):
-        print(mode)
-        overlay(root / mode)
+        if mode in found:
+            print(mode)
+            overlay(root / mode)
+    for prefix, verify in [("panel", panel), ("world", world)]:
+        for mode in found:
+            if mode.startswith(prefix):
+                verify(root / mode)
