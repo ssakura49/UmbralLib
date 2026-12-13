@@ -36,6 +36,7 @@ public final class ProceduralEffectsExample {
     private static final int FIRST_DRAW = 61;
     private static final int LAST_DRAW = 108;
     private static boolean forceMesh;
+    private static boolean fieldLabRays;
     private static int frame;
     private static int drawFrame = -1;
     private static int analyticFrames;
@@ -46,6 +47,7 @@ public final class ProceduralEffectsExample {
 
     public static void install(String mode) {
         forceMesh = mode.contains("fallback");
+        fieldLabRays = mode.startsWith("effects-rays");
         ProjectedBoundsChecks.main(new String[0]);
         var events = MinecraftForge.EVENT_BUS;
         events.addListener(ProceduralEffectsExample::world);
@@ -72,6 +74,14 @@ public final class ProceduralEffectsExample {
     private static void draw(Matrix4f pose, Matrix4f projection, Vec3 camera, boolean composite) {
         if (frame < FIRST_DRAW || frame > LAST_DRAW) return;
         if (drawFrame == frame) throw new IllegalStateException("程序化特效同帧重复绘制");
+        if (fieldLabRays) {
+            FieldLabRays.draw(BUFFERS.getBuffer(EnergyGeometry.energyType()), pose, camera, frame);
+            BUFFERS.endBatch(EnergyGeometry.energyType());
+            drawFrame = frame;
+            meshFrames++;
+            if (composite) compositeFrames++;
+            return;
+        }
         List<Shape> shapes = scene(frame);
         boolean analytic = !forceMesh && AnalyticEffectMaterial.available();
         if (analytic) {
@@ -136,6 +146,10 @@ public final class ProceduralEffectsExample {
                 || !client.level.getBlockState(WALL).is(Blocks.STONE)) return;
         frame++;
         if (frame == 55) screenshot(client, "baseline");
+        if (fieldLabRays) {
+            captureRays(client);
+            return;
+        }
         if (frame == 77) screenshot(client, "effects");
         if (frame == 100) screenshot(client, "effects-edge");
         if (frame == LAST_DRAW + 3) {
@@ -148,6 +162,22 @@ public final class ProceduralEffectsExample {
             }
             LogUtils.getLogger().info("ULIB_DONE effects analytical={} fallback={} composite={}",
                     analyticFrames, meshFrames, compositeFrames);
+            client.stop();
+        }
+    }
+
+    private static void captureRays(Minecraft client) {
+        if (frame == 66) screenshot(client, "aim");
+        if (frame == 74) screenshot(client, "burst");
+        if (frame == 81) screenshot(client, "outgoing");
+        if (frame == LAST_DRAW + 3) {
+            screenshot(client, "cleared");
+            int expected = LAST_DRAW - FIRST_DRAW + 1;
+            if (drawFrame != LAST_DRAW || meshFrames != expected
+                    || compositeFrames != (PostComposite.deferred() ? expected : 0)) {
+                throw new IllegalStateException("射线探针的帧数或通路不符合设置");
+            }
+            LogUtils.getLogger().info("ULIB_DONE effects-rays geometry={} composite={}", meshFrames, compositeFrames);
             client.stop();
         }
     }

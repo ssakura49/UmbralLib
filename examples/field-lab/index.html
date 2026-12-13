@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>UmbralLib · 世界特效试验场</title>
+    <link rel="stylesheet" href="lab.css" />
+    <script type="module" src="lab.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <span>UMBRALLIB　/　WEBGL 2</span>
+          <h1>世界特效试验场</h1>
+        </div>
+        <nav aria-label="效果组"></nav>
+      </header>
+      <div id="variants" class="row"></div>
+      <section id="stage">
+        <canvas
+          width="1440"
+          height="720"
+          tabindex="0"
+          aria-label="特效预览，空格播放暂停，左右键逐刻切换"
+        ></canvas
+        ><output id="phase"></output>
+        <p id="error" role="alert">请通过本地 HTTP 服务打开本页，详见示例说明。</p>
+      </section>
+      <section class="rack">
+        <div class="player">
+          <button id="play">播放</button
+          ><input id="clock" type="range" min="0" max="100" step="0.05" value="0" aria-label="源刻" /><output
+            id="time"
+          ></output
+          ><select id="speed" aria-label="播放速度">
+            <option value="3">0.25×</option>
+            <option value="6">0.5×</option>
+            <option selected value="12">1.0×</option>
+            <option value="20">游戏原速</option>
+          </select>
+        </div>
+        <div id="marks" class="row"></div>
+        <div id="views" class="row"></div>
+        <div id="switches" class="row"></div>
+      </section>
+      <footer>
+        空格 播放 / 暂停　 ·　 ← → 逐刻　 ·　 Shift + ← → 微调　 ·　 标准 12 源刻 / 秒，游戏原速 20 源刻 / 秒
+      </footer>
+    </main>
+  </body>
+</html>

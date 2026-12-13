@@ -10,6 +10,7 @@
 | [连续场景受光](scene-light-composite.md) | 同帧深度重建、点光与有限线光、沿光路遮挡及水体合成 |
 | [局部特效预览](local-effect-preview.md) | 局部双目标、场景折射、草稿双色和近端保护 |
 | [程序化光效](procedural-effects.md) | 按真实交点写入片元深度，绘制束、柱、冲击面、曲面边线、碰撞亮斑和厚度剑气 |
+| [世界特效试验场](field-lab.md) | 双射线、落柱、火毒外放、两种内收雾圈、震荡与三套法阵 |
 | [静默复跑](../examples/rendering-smoke/README.md) | 重混淆、独立测试世界、日志、截图及像素对账 |
 
 ![Forge 实机中的连续受光、局部预览和程序化特效](images/rendering-smoke/scene-preview-and-effects.jpg)

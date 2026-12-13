@@ -162,6 +162,8 @@ def preview(run):
 
 
 def effects(run):
+    if run.name.startswith("effects-rays"):
+        return effects_rays(run)
     log = log_text(run)
     is_mesh = "fallback" in run.name
     is_bsl = run.name.endswith("-bsl")
@@ -179,6 +181,28 @@ def effects(run):
     motion = [changed(main, edge, bounds, step=28) for bounds in outside]
     assert min(added) >= 120 and min(motion) >= 100, (run, added, motion)
     print(run.name, expected, "墙内", wall_changes, "实景／掠视变化", added, motion)
+
+
+def effects_rays(run):
+    log = log_text(run)
+    composite = 48 if run.name.endswith("-bsl") else 0
+    expected = f"ULIB_DONE effects-rays geometry=48 composite={composite}"
+    assert expected in log, run
+    baseline = screenshot(run, "baseline")
+    aim, burst, outgoing, cleared = (
+        screenshot(run, name) for name in ("aim", "burst", "outgoing", "cleared")
+    )
+    line = (470, 227, 675, 276)
+    impact = (375, 130, 436, 295)
+    wall = (447, 193, 531, 226)
+    line_counts = [changed(image, baseline, line, step=45) for image in (aim, burst, outgoing, cleared)]
+    leaving = changed(outgoing, baseline, impact, step=45)
+    wall_changes = max(changed(image, baseline, wall, step=45) for image in (aim, burst, outgoing))
+    assert line_counts[0] >= 100 and line_counts[1] >= 850 and line_counts[1] >= 3 * line_counts[0], (run, line_counts)
+    assert line_counts[2] <= 10 and line_counts[3] <= 10 and leaving >= 300 and wall_changes <= 10, (
+        run, line_counts, leaving, wall_changes
+    )
+    print(run.name, expected, "光束变化", line_counts, "向外余光", leaving, "墙内变化", wall_changes)
 
 
 def verify_inputs(root, mode):
