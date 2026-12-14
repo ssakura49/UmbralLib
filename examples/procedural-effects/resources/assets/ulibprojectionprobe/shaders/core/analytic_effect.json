@@ -1,0 +1,29 @@
+{
+  "blend": {
+    "func": "add",
+    "srcrgb": "srcalpha",
+    "dstrgb": "1-srcalpha",
+    "srcalpha": "one",
+    "dstalpha": "1-srcalpha"
+  },
+  "vertex": "ulibprojectionprobe:analytic_effect",
+  "fragment": "ulibprojectionprobe:analytic_effect",
+  "attributes": ["Position"],
+  "samplers": [],
+  "uniforms": [
+    {"name": "Clip", "type": "matrix4x4", "count": 16,
+     "values": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]},
+    {"name": "InverseClip", "type": "matrix4x4", "count": 16,
+     "values": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]},
+    {"name": "Center", "type": "float", "count": 3, "values": [0, 0, 0]},
+    {"name": "Right", "type": "float", "count": 3, "values": [1, 0, 0]},
+    {"name": "Up", "type": "float", "count": 3, "values": [0, 1, 0]},
+    {"name": "Axis", "type": "float", "count": 3, "values": [0, 0, 1]},
+    {"name": "Size", "type": "float", "count": 3, "values": [1, 1, 1]},
+    {"name": "Pigment", "type": "float", "count": 3, "values": [1, 1, 1]},
+    {"name": "Strength", "type": "float", "count": 1, "values": [1]},
+    {"name": "Phase", "type": "float", "count": 1, "values": [0]},
+    {"name": "Kind", "type": "int", "count": 1, "values": [0]},
+    {"name": "BackLayer", "type": "int", "count": 1, "values": [0]}
+  ]
+}

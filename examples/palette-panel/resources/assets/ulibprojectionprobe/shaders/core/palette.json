@@ -1,0 +1,64 @@
+{
+  "blend": {
+    "func": "add",
+    "srcrgb": "srcalpha",
+    "dstrgb": "1-srcalpha",
+    "srcalpha": "one",
+    "dstalpha": "1-srcalpha"
+  },
+  "vertex": "ulibprojectionprobe:palette",
+  "fragment": "ulibprojectionprobe:palette",
+  "attributes": [
+    "Position",
+    "Color",
+    "UV0",
+    "UV1",
+    "UV2",
+    "Normal"
+  ],
+  "samplers": [],
+  "uniforms": [
+    {
+      "name": "ModelViewMat",
+      "type": "matrix4x4",
+      "count": 16,
+      "values": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+    },
+    {
+      "name": "ProjMat",
+      "type": "matrix4x4",
+      "count": 16,
+      "values": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+    },
+    {
+      "name": "Primary",
+      "type": "float",
+      "count": 3,
+      "values": [1, 1, 1]
+    },
+    {
+      "name": "Accent",
+      "type": "float",
+      "count": 3,
+      "values": [1, 1, 1]
+    },
+    {
+      "name": "ReferencePrimary",
+      "type": "float",
+      "count": 3,
+      "values": [1, 1, 1]
+    },
+    {
+      "name": "ReferenceAccent",
+      "type": "float",
+      "count": 3,
+      "values": [1, 1, 1]
+    },
+    {
+      "name": "NearProtection",
+      "type": "float",
+      "count": 1,
+      "values": [0]
+    }
+  ]
+}
