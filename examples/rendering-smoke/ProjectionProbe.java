@@ -45,12 +45,13 @@ public final class ProjectionProbe {
             new StructureProjectionRenderer.Style(0xFFFF38FF, 0xFFFF38FF, 0xFFFF38FF);
     static final String MODE = System.getProperty("ulib.probe.mode", "");
     static final boolean LIFECYCLE = MODE.startsWith("lifecycle");
+    static final boolean TRACE = MODE.startsWith("trace");
     static final boolean PANEL = MODE.startsWith("panel");
     static final boolean WORLD = MODE.startsWith("world");
     private static final boolean SCENE = MODE.startsWith("scene");
     private static final boolean PREVIEW = MODE.startsWith("preview");
     private static final boolean EFFECTS = MODE.startsWith("effects");
-    private static final boolean PROJECTION = !(WORLD || SCENE || PREVIEW || EFFECTS || PANEL || LIFECYCLE);
+    private static final boolean PROJECTION = !(WORLD || SCENE || PREVIEW || EFFECTS || PANEL || LIFECYCLE || TRACE);
     private static volatile boolean sceneReady;
     private static int frameNumber;
     private static int lastDrawFrame = -1;

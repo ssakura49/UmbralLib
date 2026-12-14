@@ -14,7 +14,7 @@ HERE = Path(__file__).resolve().parent
 MODES = (
     "vanilla", "off", "bsl", "lifecycle", "lifecycle-bsl", "panel", "panel-bsl", "world", "world-bsl",
     "scene", "scene-fabulous", "scene-bsl", "preview", "preview-bsl", "effects", "effects-fallback", "effects-bsl", "effects-fallback-bsl",
-    "effects-rays", "effects-rays-bsl",
+    "effects-rays", "effects-rays-bsl", "trace", "trace-bsl",
 )
 JAVA_ASM = "--add-exports=java.base/jdk.internal.org.objectweb.asm=ALL-UNNAMED"
 

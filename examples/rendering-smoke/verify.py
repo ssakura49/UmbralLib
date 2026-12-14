@@ -205,6 +205,44 @@ def effects_rays(run):
     print(run.name, expected, "光束变化", line_counts, "向外余光", leaving, "墙内变化", wall_changes)
 
 
+def trace(run):
+    state = "ACTIVE" if run.name.endswith("-bsl") else "ABSENT"
+    assert f"ULIB_DONE trace state={state}" in log_text(run), run
+    shots = {name: screenshot(run, f"trace-{name}") for name in
+             ("0", "350", "1250", "2450", "3600", "replay", "smaller")}
+    assert shots["0"].getbbox() is None, "首帧已有残影"
+    assert shots["1250"].tobytes() == shots["replay"].tobytes(), "回看时笔画或碎光发生变化"
+
+    def brightness(name, box):
+        return ImageStat.Stat(shots[name].crop(box).convert("L")).mean[0]
+
+    # 在左右起笔点、波浪区和灯室取样，区分并行、错时和收笔后的回落。
+    for edge in ((329, 241, 366, 283), (604, 241, 641, 283)):
+        assert brightness("350", edge) > 10
+    water = (410, 276, 550, 380)
+    lamp = (455, 192, 505, 237)
+    assert brightness("350", water) < 1 and brightness("1250", water) > 20
+    assert brightness("1250", lamp) < 1
+    steady = brightness("3600", lamp)
+    assert steady > 40 and brightness("2450", lamp) > steady + 20
+
+    # 顶部刻度的光晕应越过线段端点并逐渐变暗，矩形硬切时外侧两块均为黑色。
+    halo = brightness("3600", (478, 106, 482, 109))
+    assert brightness("3600", (478, 114, 482, 117)) > halo > 20
+    assert brightness("3600", (478, 99, 482, 103)) < halo
+
+    # 触发固定亮度阈值的外沿含短刻度，连同外环按短边等比缩放。
+    def width(name):
+        mask = shots[name].convert("L").point(lambda level: 255 if level > 30 else 0)
+        left, top, right, bottom = mask.getbbox()
+        assert abs(left + right - 960) <= 2 and abs(top + bottom - 540) <= 2
+        return right - left
+
+    full, small = width("3600"), width("smaller")
+    assert 325 <= full <= 345 and abs(small / full - 50 / 55) < 0.02
+    print(run.name, state, "回看一致，55% / 50% 可见宽度", full, small)
+
+
 def verify_inputs(root, mode):
     """检查各组所用场景输入与本轮统一构建的探针和库。"""
     run = root / mode
@@ -240,7 +278,7 @@ if __name__ == "__main__":
         if mode in found:
             print(mode)
             overlay(root / mode)
-    for prefix, verify in [("panel", panel), ("world", world), ("scene", scene), ("preview", preview), ("effects", effects)]:
+    for prefix, verify in [("panel", panel), ("world", world), ("scene", scene), ("preview", preview), ("effects", effects), ("trace", trace)]:
         for mode in found:
             if mode.startswith(prefix):
                 verify(root / mode)

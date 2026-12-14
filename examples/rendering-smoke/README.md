@@ -15,7 +15,7 @@ python examples/rendering-smoke/run.py `
   --shader-mod $oculus --shader-mod $embeddium --shader-pack $bsl `
   --output $freshOutputDirectory vanilla off bsl lifecycle lifecycle-bsl panel panel-bsl world world-bsl `
   scene scene-fabulous scene-bsl preview preview-bsl effects effects-fallback effects-bsl effects-fallback-bsl `
-  effects-rays effects-rays-bsl
+  effects-rays effects-rays-bsl trace trace-bsl
 python examples/rendering-smoke/verify.py $freshOutputDirectory
 ```
 
@@ -30,8 +30,8 @@ python examples/rendering-smoke/verify.py $freshOutputDirectory
 | `scene`、`scene-fabulous`、`scene-bsl` | 同帧深度、点光与线光、墙背遮挡、视线前后透明层及降级 |
 | `preview`、`preview-bsl` | 局部连续双色、前景遮挡、双黑吸收、近端保护、尺寸变化、关闭及重开 |
 | `effects`、`effects-fallback`、`effects-bsl`、`effects-fallback-bsl` | 解析与网格两条路径、场景遮挡及曲面掠视 |
-
 | `effects-rays`、`effects-rays-bsl` | 细线瞄准、射线贯通、撞点余光、墙体遮挡及完整清场 |
+| `trace`、`trace-bsl` | [GUI 多笔描光](../../docs/gui-trace.md)的并行起笔、错时出现、灯光回落、端帽渐变、倒拖复现和短边缩放 |
 
 只复跑部分组时，在对账命令末尾用 `--modes` 列出相同组名。执行对账时保留 Python 断言。
 
