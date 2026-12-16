@@ -6,7 +6,28 @@ async function source(file) {
   if (!reply.ok) throw Error(file + ' : ' + reply.status);
   return reply.text();
 }
-function program(gl, label, vertex, fragment) {
+// 世界分镜共用相机、石庭和角色。仅加载当前配方声明的片元；同一场景只请求一次公用段。
+export async function loadShaders(files) {
+  const loaded = new Map();
+  function read(file) {
+    if (!loaded.has(file)) loaded.set(file, source(file));
+    return loaded.get(file);
+  }
+  return Object.fromEntries(
+    await Promise.all(
+      Object.entries(files).map(async ([key, file]) => {
+        let text = await read(file);
+        const includes = [...text.matchAll(/^#include "([a-z-]+\.glsl)"$/gm)];
+        const parts = await Promise.all(includes.map((m) => read(m[1])));
+        includes.forEach((m, i) => {
+          text = text.replace(m[0], () => parts[i]);
+        });
+        return [key, text];
+      })
+    )
+  );
+}
+export function program(gl, label, vertex, fragment) {
   const p = gl.createProgram();
   for (const [kind, src] of [
     [gl.VERTEX_SHADER, vertex],
@@ -50,7 +71,7 @@ function program(gl, label, vertex, fragment) {
     }
   };
 }
-function texture(gl, unit, filter, wrap = gl.CLAMP_TO_EDGE) {
+export function texture(gl, unit, filter, wrap = gl.CLAMP_TO_EDGE) {
   gl.activeTexture(gl.TEXTURE0 + unit);
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -59,7 +80,7 @@ function texture(gl, unit, filter, wrap = gl.CLAMP_TO_EDGE) {
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter === gl.NEAREST ? filter : gl.LINEAR);
   return tex;
 }
-function buffer(gl, count, unit) {
+export function buffer(gl, count, unit) {
   const f = gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER, f);
   const outputs = [];
